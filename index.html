@@ -96,7 +96,7 @@
 
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 20px;
       margin-bottom: 36px;
     }
@@ -118,7 +118,7 @@
     }
 
     .card-value {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--color-cappuccino);
@@ -127,8 +127,9 @@
 
     .controls {
       display: flex;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
+      align-items: center;
       margin-bottom: 24px;
     }
 
@@ -140,7 +141,7 @@
       background: var(--color-white);
       border: 1px solid var(--color-gray);
       border-radius: var(--radius-pill);
-      padding: 12px 22px;
+      padding: 12px 20px;
       outline: none;
       transition: border-color 0.2s ease;
     }
@@ -151,12 +152,29 @@
 
     input {
       flex: 1;
-      min-width: 240px;
+      min-width: 220px;
     }
 
     input::placeholder {
       color: var(--color-beige-dark);
       font-weight: 300;
+    }
+
+    .btn-reset {
+      font-family: var(--font-primary);
+      font-size: 13px;
+      font-weight: 400;
+      background: var(--color-cappuccino);
+      color: var(--color-white);
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 12px 22px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .btn-reset:hover {
+      opacity: 0.85;
     }
 
     .table-wrap {
@@ -222,6 +240,13 @@
       color: var(--color-white);
     }
 
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--color-beige-dark);
+      font-weight: 300;
+    }
+
     footer {
       margin-top: 48px;
       font-size: 12px;
@@ -250,12 +275,16 @@
 
     <section class="kpis">
       <div class="card">
-        <span class="card-label">productos monitoreados</span>
+        <span class="card-label">productos visibles</span>
         <span class="card-value" id="kpi-total">-</span>
       </div>
       <div class="card">
         <span class="card-label">precio oferta promedio</span>
         <span class="card-value" id="kpi-precio">-</span>
+      </div>
+      <div class="card">
+        <span class="card-label">precio mínimo / máximo</span>
+        <span class="card-value" id="kpi-rango">-</span>
       </div>
       <div class="card">
         <span class="card-label">descuento promedio</span>
@@ -267,7 +296,24 @@
       <select id="filtro-marca">
         <option value="Todas">todas las marcas</option>
       </select>
-      <input type="text" id="buscador" placeholder="buscar modelo o medida (ej. 2 plazas, hybrid, neo)..." />
+
+      <select id="filtro-precio">
+        <option value="Todos">todos los precios</option>
+        <option value="0-250000">hasta $250.000</option>
+        <option value="250000-450000">$250.000 – $450.000</option>
+        <option value="450000-700000">$450.000 – $700.000</option>
+        <option value="700000-99999999">sobre $700.000</option>
+      </select>
+
+      <select id="orden">
+        <option value="precio-asc">orden: menor a mayor precio</option>
+        <option value="precio-desc">orden: mayor a menor precio</option>
+        <option value="dcto-desc">orden: mayor descuento</option>
+      </select>
+
+      <input type="text" id="buscador" placeholder="buscar modelo o medida (ej. 2 plazas, king)..." />
+
+      <button class="btn-reset" id="btn-limpiar">limpiar</button>
     </section>
 
     <section class="table-wrap">
@@ -332,22 +378,54 @@
 
     function render() {
       const marca = document.getElementById("filtro-marca").value;
+      const rangoPrecio = document.getElementById("filtro-precio").value;
+      const orden = document.getElementById("orden").value;
       const texto = document.getElementById("buscador").value.toLowerCase();
 
-      const filtrados = datosGlobales.filter(d => {
+      let minP = 0, maxP = Infinity;
+      if (rangoPrecio !== "Todos") {
+        const partes = rangoPrecio.split("-");
+        minP = Number(partes[0]);
+        maxP = Number(partes[1]);
+      }
+
+      let filtrados = datosGlobales.filter(d => {
+        const precio = Number(d.Precio_Oferta || 0);
         const okMarca = marca === "Todas" || d.Marca === marca;
+        const okPrecio = precio >= minP && precio <= maxP;
         const okTexto = (d.Producto + " " + d.Variante).toLowerCase().includes(texto);
-        return okMarca && okTexto;
+        return okMarca && okPrecio && okTexto;
+      });
+
+      filtrados.sort((a, b) => {
+        if (orden === "precio-asc") return Number(a.Precio_Oferta) - Number(b.Precio_Oferta);
+        if (orden === "precio-desc") return Number(b.Precio_Oferta) - Number(a.Precio_Oferta);
+        if (orden === "dcto-desc") return Number(b["Descuento_%"]) - Number(a["Descuento_%"]);
+        return 0;
       });
 
       document.getElementById("kpi-total").textContent = filtrados.length;
-      const promPrecio = filtrados.reduce((a, b) => a + Number(b.Precio_Oferta || 0), 0) / (filtrados.length || 1);
-      const promDcto = filtrados.reduce((a, b) => a + Number(b["Descuento_%"] || 0), 0) / (filtrados.length || 1);
 
-      document.getElementById("kpi-precio").textContent = formatoCLP(Math.round(promPrecio));
-      document.getElementById("kpi-dcto").textContent = promDcto.toFixed(1) + "%";
+      if (filtrados.length > 0) {
+        const precios = filtrados.map(d => Number(d.Precio_Oferta || 0));
+        const promPrecio = precios.reduce((a, b) => a + b, 0) / precios.length;
+        const promDcto = filtrados.reduce((a, b) => a + Number(b["Descuento_%"] || 0), 0) / filtrados.length;
+
+        document.getElementById("kpi-precio").textContent = formatoCLP(Math.round(promPrecio));
+        document.getElementById("kpi-rango").textContent = formatoCLP(Math.min(...precios)) + " / " + formatoCLP(Math.max(...precios));
+        document.getElementById("kpi-dcto").textContent = promDcto.toFixed(1) + "%";
+      } else {
+        document.getElementById("kpi-precio").textContent = "-";
+        document.getElementById("kpi-rango").textContent = "-";
+        document.getElementById("kpi-dcto").textContent = "-";
+      }
 
       const tbody = document.getElementById("tabla-body");
+      if (!filtrados.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">no se encontraron colchones con los filtros seleccionados.</td></tr>`;
+        return;
+      }
+
       tbody.innerHTML = filtrados.map(d => {
         const dctoNum = Number(d["Descuento_%"] || 0);
         const pillClass = dctoNum > 0 ? "pill-dcto" : "pill-dcto pill-dcto-zero";
@@ -366,7 +444,16 @@
     }
 
     document.getElementById("filtro-marca").addEventListener("change", render);
+    document.getElementById("filtro-precio").addEventListener("change", render);
+    document.getElementById("orden").addEventListener("change", render);
     document.getElementById("buscador").addEventListener("input", render);
+    document.getElementById("btn-limpiar").addEventListener("click", () => {
+      document.getElementById("filtro-marca").value = "Todas";
+      document.getElementById("filtro-precio").value = "Todos";
+      document.getElementById("orden").value = "precio-asc";
+      document.getElementById("buscador").value = "";
+      render();
+    });
   </script>
 </body>
 </html>
