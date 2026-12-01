@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hypnos — price index colchones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --color-white: #FFFFFF;
+      --color-beige-light: #EAE6E3;
+      --color-beige-dark: #B3AAA1;
+      --color-gray: #BDBAB7;
+      --color-cappuccino: #28211C;
+
+      --font-primary: 'Acumin Variable Concept', 'DM Sans', Arial, sans-serif;
+      --radius-pill: 999px;
+      --radius-card: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-primary);
+      background-color: var(--color-beige-light);
+      color: var(--color-cappuccino);
+      font-weight: 400;
+      margin: 0;
+      padding: 48px 24px 80px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 40px;
+    }
+
+    .brand-mark {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      text-transform: lowercase;
+      color: var(--color-cappuccino);
+      margin-bottom: 4px;
+    }
+
+    .brand-tagline {
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--color-beige-dark);
+      letter-spacing: 0.04em;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 600;
+      text-transform: lowercase;
+      letter-spacing: -0.02em;
+      margin: 0 0 10px 0;
+      line-height: 1.1;
+    }
+
+    .meta-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 300;
+      color: var(--color-cappuccino);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--color-beige-dark);
+      display: inline-block;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--color-gray);
+      margin: 36px 0;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: var(--color-white);
+      border-radius: var(--radius-card);
+      padding: 28px 32px;
+    }
+
+    .card-label {
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--color-beige-dark);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .card-value {
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--color-cappuccino);
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    select, input {
+      font-family: var(--font-primary);
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--color-cappuccino);
+      background: var(--color-white);
+      border: 1px solid var(--color-gray);
+      border-radius: var(--radius-pill);
+      padding: 12px 22px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--color-cappuccino);
+    }
+
+    input {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    input::placeholder {
+      color: var(--color-beige-dark);
+      font-weight: 300;
+    }
+
+    .table-wrap {
+      background: var(--color-white);
+      border-radius: var(--radius-card);
+      overflow-x: auto;
+      border: 1px solid var(--color-gray);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      background: var(--color-cappuccino);
+      color: var(--color-white);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      text-transform: lowercase;
+      padding: 16px 20px;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 15px 20px;
+      font-size: 14px;
+      font-weight: 300;
+      color: var(--color-cappuccino);
+      border-bottom: 1px solid var(--color-beige-light);
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: var(--color-beige-light);
+    }
+
+    tbody tr:nth-child(odd) {
+      background-color: var(--color-white);
+    }
+
+    .cell-strong {
+      font-weight: 500;
+    }
+
+    .cell-muted {
+      color: var(--color-beige-dark);
+    }
+
+    .pill-dcto {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-cappuccino);
+      color: var(--color-white);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .pill-dcto-zero {
+      background-color: var(--color-beige-dark);
+      color: var(--color-white);
+    }
+
+    footer {
+      margin-top: 48px;
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--color-beige-dark);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand-mark">hypnos</div>
+      <div class="brand-tagline">healing sleep</div>
+      <h1>price index — colchones</h1>
+      <div class="meta-line">
+        <span class="status-dot"></span>
+        <span id="ultima-fecha">cargando histórico...</span>
+      </div>
+    </header>
+
+    <hr class="divider" />
+
+    <section class="kpis">
+      <div class="card">
+        <span class="card-label">productos monitoreados</span>
+        <span class="card-value" id="kpi-total">-</span>
+      </div>
+      <div class="card">
+        <span class="card-label">precio oferta promedio</span>
+        <span class="card-value" id="kpi-precio">-</span>
+      </div>
+      <div class="card">
+        <span class="card-label">descuento promedio</span>
+        <span class="card-value" id="kpi-dcto">-</span>
+      </div>
+    </section>
+
+    <section class="controls">
+      <select id="filtro-marca">
+        <option value="Todas">todas las marcas</option>
+      </select>
+      <input type="text" id="buscador" placeholder="buscar modelo o medida (ej. 2 plazas, hybrid, neo)..." />
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>fecha</th>
+            <th>marca</th>
+            <th>producto</th>
+            <th>variante</th>
+            <th>precio oferta</th>
+            <th>precio normal</th>
+            <th>descuento</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </section>
+
+    <footer>
+      <span>Hypnos — monitoreo automatizado de mercado</span>
+      <span>actualización diaria 07:00 cl</span>
+    </footer>
+  </div>
+
+  <script>
+    let datosGlobales = [];
+    const formatoCLP = n => "$" + Number(n || 0).toLocaleString("es-CL");
+
+    Papa.parse("historico_colchones.csv", {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function(res) {
+        datosGlobales = res.data;
+        if (!datosGlobales.length) {
+          document.getElementById("ultima-fecha").textContent = "sin registros disponibles en historico_colchones.csv";
+          return;
+        }
+
+        const fechas = [...new Set(datosGlobales.map(d => d.Fecha))].sort();
+        const ultimaFecha = fechas[fechas.length - 1];
+        document.getElementById("ultima-fecha").textContent = "última actualización: " + ultimaFecha;
+
+        datosGlobales = datosGlobales.filter(d => d.Fecha === ultimaFecha);
+
+        const marcas = [...new Set(datosGlobales.map(d => d.Marca))].sort();
+        const select = document.getElementById("filtro-marca");
+        marcas.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          select.appendChild(opt);
+        });
+
+        render();
+      },
+      error: function() {
+        document.getElementById("ultima-fecha").textContent = "no se pudo leer historico_colchones.csv";
+      }
+    });
+
+    function render() {
+      const marca = document.getElementById("filtro-marca").value;
+      const texto = document.getElementById("buscador").value.toLowerCase();
+
+      const filtrados = datosGlobales.filter(d => {
+        const okMarca = marca === "Todas" || d.Marca === marca;
+        const okTexto = (d.Producto + " " + d.Variante).toLowerCase().includes(texto);
+        return okMarca && okTexto;
+      });
+
+      document.getElementById("kpi-total").textContent = filtrados.length;
+      const promPrecio = filtrados.reduce((a, b) => a + Number(b.Precio_Oferta || 0), 0) / (filtrados.length || 1);
+      const promDcto = filtrados.reduce((a, b) => a + Number(b["Descuento_%"] || 0), 0) / (filtrados.length || 1);
+
+      document.getElementById("kpi-precio").textContent = formatoCLP(Math.round(promPrecio));
+      document.getElementById("kpi-dcto").textContent = promDcto.toFixed(1) + "%";
+
+      const tbody = document.getElementById("tabla-body");
+      tbody.innerHTML = filtrados.map(d => {
+        const dctoNum = Number(d["Descuento_%"] || 0);
+        const pillClass = dctoNum > 0 ? "pill-dcto" : "pill-dcto pill-dcto-zero";
+        return `
+          <tr>
+            <td class="cell-muted">${d.Fecha}</td>
+            <td class="cell-strong">${d.Marca}</td>
+            <td>${d.Producto}</td>
+            <td class="cell-muted">${d.Variante}</td>
+            <td class="cell-strong">${formatoCLP(d.Precio_Oferta)}</td>
+            <td class="cell-muted">${formatoCLP(d.Precio_Normal)}</td>
+            <td><span class="${pillClass}">${dctoNum}%</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("filtro-marca").addEventListener("change", render);
+    document.getElementById("buscador").addEventListener("input", render);
+  </script>
+</body>
+</html>
