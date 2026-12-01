@@ -29,6 +29,8 @@ jobs:
           playwright install-deps chromium
 
       - name: Ejecutar bot de precios
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: python scraper.py
 
       - name: Guardar histórico en GitHub
