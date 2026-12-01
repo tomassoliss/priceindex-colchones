@@ -9,6 +9,12 @@ FECHA_HOY = datetime.now().strftime("%Y-%m-%d %H:%M")
 ARCHIVO_CSV = "historico_colchones.csv"
 datos = []
 
+PALABRAS_EXCLUIDAS = [
+    "cubrecolchón", "cubrecolchon", "cubre colchón", "cubre colchon",
+    "protector", "sábana", "sabana", "almohada", "funda", "plumón",
+    "plumon", "respaldo", "base cama", "box spring", "velador", "ropa de cama"
+]
+
 def limpiar_precio(texto):
     if not texto:
         return 0
@@ -41,6 +47,14 @@ def detectar_tipo(texto, default="Otro"):
         return "Espuma / Visco"
     return default
 
+def es_accesorio(texto):
+    t = str(texto).lower()
+    if "colchón" in t or "colchon" in t:
+        if any(k in t for k in ["cubrecolchón", "cubrecolchon", "cubre colchón", "cubre colchon", "protector"]):
+            return True
+        return False
+    return any(k in t for k in PALABRAS_EXCLUIDAS)
+
 # 1. TIENDAS SHOPIFY (Hypnos y Fabrics)
 def scrape_shopify(marca, url, tipo_default="Otro"):
     try:
@@ -54,6 +68,9 @@ def scrape_shopify(marca, url, tipo_default="Otro"):
 
             for var in prod.get("variants", []):
                 variante = var.get("title", "")
+                if es_accesorio(f"{titulo} {variante}"):
+                    continue
+
                 p_oferta = int(float(var.get("price") or 0))
                 p_normal = int(float(var.get("compare_at_price"))) if var.get("compare_at_price") else p_oferta
                 dcto = round((1 - (p_oferta / p_normal)) * 100, 1) if p_normal > 0 else 0
@@ -122,8 +139,9 @@ def scrape_con_navegador():
                 conteo = 0
                 for card in cards:
                     nombre = card.locator(t["nombre"]).first.inner_text().strip() if card.locator(t["nombre"]).count() else ""
-                    if not nombre:
+                    if not nombre or es_accesorio(nombre):
                         continue
+
                     txt_oferta = card.locator(t["oferta"]).first.inner_text() if card.locator(t["oferta"]).count() else ""
                     txt_normal = card.locator(t["normal"]).first.inner_text() if card.locator(t["normal"]).count() else ""
 
