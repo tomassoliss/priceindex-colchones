@@ -1,0 +1,39 @@
+name: Monitoreo Diario de Colchones
+
+on:
+  schedule:
+    # Corre todos los días a las 10:00 UTC (7:00 AM hora Chile)
+    - cron: '0 10 * * *'
+  workflow_dispatch: # Te permite correrlo manualmente cuando quieras
+
+permissions:
+  contents: write
+
+jobs:
+  extraer-precios:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar librerías y navegador
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Ejecutar bot de precios
+        run: python scraper.py
+
+      - name: Guardar histórico en GitHub
+        run: |
+          git config --global user.name "Bot Precios"
+          git config --global user.email "bot@github.com"
+          git add historico_colchones.csv
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Actualización precios $(date +'%Y-%m-%d')" && git push)
