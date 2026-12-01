@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --color-white: #FFFFFF;
@@ -36,7 +37,7 @@
 
     .container { max-width: 1200px; margin: 0 auto; }
 
-    header { margin-bottom: 32px; }
+    header { margin-bottom: 28px; }
 
     .brand-mark {
       font-size: 18px;
@@ -63,6 +64,14 @@
       line-height: 1.1;
     }
 
+    h2 {
+      font-size: 22px;
+      font-weight: 600;
+      text-transform: lowercase;
+      letter-spacing: -0.02em;
+      margin: 0 0 16px 0;
+    }
+
     .meta-line {
       display: flex;
       align-items: center;
@@ -78,6 +87,38 @@
       background-color: var(--color-beige-dark);
       display: inline-block;
     }
+
+    /* Pestañas principales */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--color-gray);
+      padding-bottom: 16px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-primary);
+      font-size: 14px;
+      font-weight: 400;
+      text-transform: lowercase;
+      padding: 10px 24px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--color-gray);
+      background: transparent;
+      color: var(--color-cappuccino);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--color-cappuccino);
+      color: var(--color-white);
+      border-color: var(--color-cappuccino);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
 
     /* Bloque Comparar con Hypnos */
     .compare-box {
@@ -130,10 +171,7 @@
       max-width: 420px;
     }
 
-    .compare-summary strong {
-      font-weight: 600;
-      color: var(--color-white);
-    }
+    .compare-summary strong { font-weight: 600; color: var(--color-white); }
 
     .kpis {
       display: grid;
@@ -188,7 +226,6 @@
     }
 
     select:focus, input:focus { border-color: var(--color-cappuccino); }
-
     input { flex: 1; min-width: 200px; }
     input::placeholder { color: var(--color-beige-dark); font-weight: 300; }
 
@@ -205,6 +242,47 @@
     }
 
     .btn-reset:hover { opacity: 0.85; }
+
+    /* Rango de días (Historial) */
+    .range-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .range-btn {
+      font-family: var(--font-primary);
+      font-size: 12px;
+      font-weight: 400;
+      text-transform: lowercase;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--color-gray);
+      background: var(--color-white);
+      color: var(--color-cappuccino);
+      cursor: pointer;
+    }
+
+    .range-btn.active {
+      background: var(--color-cappuccino);
+      color: var(--color-white);
+      border-color: var(--color-cappuccino);
+    }
+
+    .chart-card {
+      background: var(--color-white);
+      border-radius: var(--radius-card);
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      border: 1px solid var(--color-gray);
+    }
+
+    .chart-container {
+      position: relative;
+      height: 340px;
+      width: 100%;
+    }
 
     .table-wrap {
       background: var(--color-white);
@@ -284,74 +362,122 @@
       </div>
     </header>
 
-    <section class="compare-box">
-      <div class="compare-left">
-        <span class="compare-label">comparar mercado contra modelo Hypnos</span>
-        <select id="comparar-hypnos" class="compare-select">
-          <option value="">sin referencia (vista general del mercado)</option>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="tab-actual">vista actual</button>
+      <button class="tab-btn" data-tab="tab-historial">evolución histórica</button>
+    </nav>
+
+    <!-- PESTAÑA 1: VISTA ACTUAL -->
+    <div id="tab-actual" class="tab-content active">
+      <section class="compare-box">
+        <div class="compare-left">
+          <span class="compare-label">comparar mercado contra modelo Hypnos</span>
+          <select id="comparar-hypnos" class="compare-select">
+            <option value="">sin referencia (vista general del mercado)</option>
+          </select>
+        </div>
+        <div class="compare-summary" id="compare-summary">
+          Selecciona un colchón de Hypnos para calcular el índice base 100 y comparar automáticamente contra la misma medida.
+        </div>
+      </section>
+
+      <section class="kpis">
+        <div class="card">
+          <span class="card-label">productos visibles</span>
+          <span class="card-value" id="kpi-total">-</span>
+        </div>
+        <div class="card">
+          <span class="card-label">precio oferta promedio</span>
+          <span class="card-value" id="kpi-precio">-</span>
+        </div>
+        <div class="card">
+          <span class="card-label" id="kpi-3-label">descuento promedio</span>
+          <span class="card-value" id="kpi-3-val">-</span>
+        </div>
+        <div class="card">
+          <span class="card-label" id="kpi-4-label">rango mínimo / máximo</span>
+          <span class="card-value" id="kpi-4-val">-</span>
+        </div>
+      </section>
+
+      <section class="controls">
+        <select id="filtro-marca"><option value="Todas">todas las marcas</option></select>
+        <select id="filtro-plaza"><option value="Todas">todas las medidas</option></select>
+        <select id="filtro-tipo"><option value="Todos">todos los tipos</option></select>
+        <select id="filtro-precio">
+          <option value="Todos">todos los precios</option>
+          <option value="0-250000">hasta $250.000</option>
+          <option value="250000-450000">$250.000 – $450.000</option>
+          <option value="450000-700000">$450.000 – $700.000</option>
+          <option value="700000-99999999">sobre $700.000</option>
         </select>
-      </div>
-      <div class="compare-summary" id="compare-summary">
-        Selecciona un colchón de Hypnos para calcular el índice base 100 y comparar automáticamente contra la misma medida.
-      </div>
-    </section>
+        <select id="orden">
+          <option value="precio-asc">menor a mayor precio</option>
+          <option value="precio-desc">mayor a menor precio</option>
+          <option value="dcto-desc">mayor descuento</option>
+        </select>
+        <input type="text" id="buscador" placeholder="buscar modelo..." />
+        <button class="btn-reset" id="btn-limpiar">limpiar</button>
+      </section>
 
-    <section class="kpis">
-      <div class="card">
-        <span class="card-label">productos visibles</span>
-        <span class="card-value" id="kpi-total">-</span>
-      </div>
-      <div class="card">
-        <span class="card-label">precio oferta promedio</span>
-        <span class="card-value" id="kpi-precio">-</span>
-      </div>
-      <div class="card">
-        <span class="card-label" id="kpi-3-label">descuento promedio</span>
-        <span class="card-value" id="kpi-3-val">-</span>
-      </div>
-      <div class="card">
-        <span class="card-label" id="kpi-4-label">rango mínimo / máximo</span>
-        <span class="card-value" id="kpi-4-val">-</span>
-      </div>
-    </section>
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>marca</th>
+              <th>producto</th>
+              <th>medida</th>
+              <th>tipo</th>
+              <th>precio oferta</th>
+              <th>precio normal</th>
+              <th>dcto</th>
+              <th id="th-index" style="display:none;">index vs Hypnos</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-body"></tbody>
+        </table>
+      </section>
+    </div>
 
-    <section class="controls">
-      <select id="filtro-marca"><option value="Todas">todas las marcas</option></select>
-      <select id="filtro-plaza"><option value="Todas">todas las medidas</option></select>
-      <select id="filtro-tipo"><option value="Todos">todos los tipos</option></select>
-      <select id="filtro-precio">
-        <option value="Todos">todos los precios</option>
-        <option value="0-250000">hasta $250.000</option>
-        <option value="250000-450000">$250.000 – $450.000</option>
-        <option value="450000-700000">$450.000 – $700.000</option>
-        <option value="700000-99999999">sobre $700.000</option>
-      </select>
-      <select id="orden">
-        <option value="precio-asc">menor a mayor precio</option>
-        <option value="precio-desc">mayor a menor precio</option>
-        <option value="dcto-desc">mayor descuento</option>
-      </select>
-      <input type="text" id="buscador" placeholder="buscar modelo..." />
-      <button class="btn-reset" id="btn-limpiar">limpiar</button>
-    </section>
+    <!-- PESTAÑA 2: EVOLUCIÓN HISTÓRICA -->
+    <div id="tab-historial" class="tab-content">
+      <section class="controls">
+        <select id="hist-marca"><option value="Todas">todas las marcas</option></select>
+        <select id="hist-producto" style="flex: 1; min-width: 280px;"></select>
+      </section>
 
-    <section class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>marca</th>
-            <th>producto</th>
-            <th>medida</th>
-            <th>tipo</th>
-            <th>precio oferta</th>
-            <th>precio normal</th>
-            <th>dcto</th>
-            <th id="th-index" style="display:none;">index vs Hypnos</th>
-          </tr>
-        </thead>
-        <tbody id="tabla-body"></tbody>
-      </table>
-    </section>
+      <section class="range-bar" id="range-bar">
+        <button class="range-btn" data-days="7">7 días</button>
+        <button class="range-btn" data-days="14">14 días</button>
+        <button class="range-btn active" data-days="30">30 días</button>
+        <button class="range-btn" data-days="90">3 meses</button>
+        <button class="range-btn" data-days="180">6 meses</button>
+        <button class="range-btn" data-days="365">12 meses</button>
+        <button class="range-btn" data-days="max">máximo</button>
+      </section>
+
+      <section class="chart-card">
+        <h2 id="chart-title">evolución de precio</h2>
+        <div class="chart-container">
+          <canvas id="grafico-precios"></canvas>
+        </div>
+      </section>
+
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>fecha</th>
+              <th>precio oferta</th>
+              <th>precio normal</th>
+              <th>descuento</th>
+              <th>variación vs captura anterior</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-historial-body"></tbody>
+        </table>
+      </section>
+    </div>
 
     <footer>
       <span>Hypnos — monitoreo automatizado de mercado</span>
@@ -360,13 +486,24 @@
   </div>
 
   <script>
+    let todosLosDatos = [];
     let datosUltimaFecha = [];
     let modelosHypnos = [];
+    let rangoDias = 30;
+    let chartInstance = null;
+
     const formatoCLP = n => "$" + Number(n || 0).toLocaleString("es-CL");
+    const claveProducto = d => `${d.Marca} | ${d.Producto} (${d.Plaza || d.Variante || "única"})`;
+
+    function parseFecha(str) {
+      if (!str) return new Date(0);
+      return new Date(str.replace(" ", "T"));
+    }
 
     function poblarSelect(id, valores, textoDefault) {
       const sel = document.getElementById(id);
-      sel.innerHTML = `<option value="${textoDefault === 'todos los tipos' ? 'Todos' : 'Todas'}">${textoDefault}</option>`;
+      const valDefault = textoDefault === "todos los tipos" ? "Todos" : "Todas";
+      sel.innerHTML = `<option value="${valDefault}">${textoDefault}</option>`;
       valores.forEach(v => {
         if (!v) return;
         const opt = document.createElement("option");
@@ -376,24 +513,36 @@
       });
     }
 
+    // Cambio de pestañas
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "tab-historial") renderHistorial();
+      });
+    });
+
+    // Carga del CSV
     Papa.parse("historico_colchones.csv", {
       download: true,
       header: true,
       skipEmptyLines: true,
       complete: function(res) {
-        const todo = res.data;
-        if (!todo.length) {
+        todosLosDatos = res.data;
+        if (!todosLosDatos.length) {
           document.getElementById("ultima-fecha").textContent = "sin registros en historico_colchones.csv";
           return;
         }
 
-        const fechas = [...new Set(todo.map(d => d.Fecha))].sort();
+        const fechas = [...new Set(todosLosDatos.map(d => d.Fecha))].sort();
         const ultimaFecha = fechas[fechas.length - 1];
-        document.getElementById("ultima-fecha").textContent = "última actualización: " + ultimaFecha;
+        document.getElementById("ultima-fecha").textContent = `última actualización: ${ultimaFecha} · ${fechas.length} captura(s) en historial`;
 
-        datosUltimaFecha = todo.filter(d => d.Fecha === ultimaFecha);
+        datosUltimaFecha = todosLosDatos.filter(d => d.Fecha === ultimaFecha);
 
-        // Poblar selector "Comparar con Hypnos"
+        // Selector "Comparar con Hypnos"
         modelosHypnos = datosUltimaFecha
           .filter(d => d.Marca === "Hypnos")
           .sort((a, b) => a.Producto.localeCompare(b.Producto));
@@ -406,14 +555,18 @@
           selHypnos.appendChild(opt);
         });
 
-        poblarSelect("filtro-marca", [...new Set(datosUltimaFecha.map(d => d.Marca))].sort(), "todas las marcas");
+        const marcasUnicas = [...new Set(todosLosDatos.map(d => d.Marca))].sort();
+        poblarSelect("filtro-marca", marcasUnicas, "todas las marcas");
         poblarSelect("filtro-plaza", [...new Set(datosUltimaFecha.map(d => d.Plaza).filter(Boolean))].sort(), "todas las medidas");
         poblarSelect("filtro-tipo", [...new Set(datosUltimaFecha.map(d => d.Tipo).filter(Boolean))].sort(), "todos los tipos");
+        poblarSelect("hist-marca", marcasUnicas, "todas las marcas");
 
-        render();
+        poblarProductosHistorial();
+        renderActual();
       }
     });
 
+    // Lógica Pestaña 1: Vista Actual
     document.getElementById("comparar-hypnos").addEventListener("change", function() {
       const idx = this.value;
       if (idx !== "" && modelosHypnos[idx]) {
@@ -424,10 +577,10 @@
       } else {
         document.getElementById("filtro-plaza").value = "Todas";
       }
-      render();
+      renderActual();
     });
 
-    function render() {
+    function renderActual() {
       const refIdx = document.getElementById("comparar-hypnos").value;
       const refHypnos = refIdx !== "" ? modelosHypnos[refIdx] : null;
 
@@ -529,8 +682,170 @@
       }).join("");
     }
 
+    // Lógica Pestaña 2: Evolución Histórica
+    function poblarProductosHistorial() {
+      const marcaSel = document.getElementById("hist-marca").value;
+      const filtrados = todosLosDatos.filter(d => marcaSel === "Todas" || d.Marca === marcaSel);
+      const claves = [...new Set(filtrados.map(claveProducto))].sort();
+
+      const selProd = document.getElementById("hist-producto");
+      selProd.innerHTML = claves.map(c => `<option value="${c}">${c}</option>`).join("");
+      renderHistorial();
+    }
+
+    function renderHistorial() {
+      const claveSel = document.getElementById("hist-producto").value;
+      if (!claveSel) return;
+
+      document.getElementById("chart-title").textContent = claveSel.toLowerCase();
+
+      let serie = todosLosDatos
+        .filter(d => claveProducto(d) === claveSel)
+        .sort((a, b) => parseFecha(a.Fecha) - parseFecha(b.Fecha));
+
+      if (rangoDias !== "max" && serie.length > 0) {
+        const ultima = parseFecha(serie[serie.length - 1].Fecha);
+        const limite = new Date(ultima.getTime() - Number(rangoDias) * 24 * 60 * 60 * 1000);
+        serie = serie.filter(d => parseFecha(d.Fecha) >= limite);
+      }
+
+      // Render Gráfico
+      const labels = serie.map(d => d.Fecha);
+      const ofertas = serie.map(d => Number(d.Precio_Oferta || 0));
+      const normales = serie.map(d => Number(d.Precio_Normal || 0));
+
+      const ctx = document.getElementById("grafico-precios").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "precio oferta",
+              data: ofertas,
+              borderColor: "#28211C",
+              backgroundColor: "#28211C",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25
+            },
+            {
+              label: "precio normal",
+              data: normales,
+              borderColor: "#B3AAA1",
+              backgroundColor: "#B3AAA1",
+              borderWidth: 1.5,
+              borderDash: [5, 5],
+              pointRadius: 3,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                color: "#28211C",
+                font: { family: "'DM Sans', Arial, sans-serif", size: 12 }
+              }
+            },
+            tooltip: {
+              backgroundColor: "#28211C",
+              titleColor: "#FFFFFF",
+              bodyColor: "#EAE6E3",
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${formatoCLP(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#B3AAA1", font: { family: "'DM Sans', sans-serif", size: 11 } }
+            },
+            y: {
+              grid: { color: "#EAE6E3" },
+              ticks: {
+                color: "#B3AAA1",
+                font: { family: "'DM Sans', sans-serif", size: 11 },
+                callback: val => formatoCLP(val)
+              }
+            }
+          }
+        }
+      });
+
+      // Render Tabla diaria (más reciente arriba)
+      const tbody = document.getElementById("tabla-historial-body");
+      if (!serie.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">sin datos en el rango seleccionado.</td></tr>`;
+        return;
+      }
+
+      const filas = [];
+      for (let i = serie.length - 1; i >= 0; i--) {
+        const actual = serie[i];
+        const anterior = i > 0 ? serie[i - 1] : null;
+        let varTexto = "sin referencia";
+        let varClase = "pill-outline";
+
+        if (anterior) {
+          const diff = Number(actual.Precio_Oferta) - Number(anterior.Precio_Oferta);
+          if (diff === 0) {
+            varTexto = "sin cambio";
+          } else {
+            const pct = ((diff / Number(anterior.Precio_Oferta)) * 100).toFixed(1);
+            const signo = diff > 0 ? "+" : "";
+            varTexto = `${signo}${formatoCLP(diff)} (${signo}${pct}%)`;
+            varClase = diff < 0 ? "pill-dark" : "pill-soft";
+          }
+        }
+
+        const dctoNum = Number(actual["Descuento_%"] || 0);
+        filas.push(`
+          <tr>
+            <td class="cell-muted">${actual.Fecha}</td>
+            <td class="cell-strong">${formatoCLP(actual.Precio_Oferta)}</td>
+            <td class="cell-muted">${formatoCLP(actual.Precio_Normal)}</td>
+            <td><span class="pill ${dctoNum > 0 ? 'pill-dark' : 'pill-soft'}">${dctoNum}%</span></td>
+            <td><span class="pill ${varClase}">${varTexto}</span></td>
+          </tr>
+        `);
+      }
+      tbody.innerHTML = filas.join("");
+    }
+
+    // Eventos
     ["filtro-marca", "filtro-plaza", "filtro-tipo", "filtro-precio", "orden"].forEach(id => {
-      document.getElementById(id).addEventListener("change", render);
+      document.getElementById(id).addEventListener("change", renderActual);
     });
-    document.getElementById("buscador").addEventListener("input", render);
-    document.getElementById("btn-limpiar").addEventListener("click",
+    document.getElementById("buscador").addEventListener("input", renderActual);
+    document.getElementById("btn-limpiar").addEventListener("click", () => {
+      document.getElementById("comparar-hypnos").value = "";
+      document.getElementById("filtro-marca").value = "Todas";
+      document.getElementById("filtro-plaza").value = "Todas";
+      document.getElementById("filtro-tipo").value = "Todos";
+      document.getElementById("filtro-precio").value = "Todos";
+      document.getElementById("orden").value = "precio-asc";
+      document.getElementById("buscador").value = "";
+      renderActual();
+    });
+
+    document.getElementById("hist-marca").addEventListener("change", poblarProductosHistorial);
+    document.getElementById("hist-producto").addEventListener("change", renderHistorial);
+
+    document.querySelectorAll(".range-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        rangoDias = btn.dataset.days;
+        renderHistorial();
+      });
+    });
+  </script>
+</body>
+</html>
