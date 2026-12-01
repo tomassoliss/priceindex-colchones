@@ -151,6 +151,58 @@ def scrape_con_navegador():
 
         browser.close()
 
+# 3. ALERTAS A SLACK
+def enviar_alerta_slack(df_anterior, df_nuevo):
+    webhook_url = os.environ.get("SLACK_WEBHOOK_URL")
+    if not webhook_url:
+        print("SLACK_WEBHOOK_URL no configurado. Saltando notificación.")
+        return
+
+    cambios = []
+    if df_anterior is not None and not df_anterior.empty:
+        ultima_fecha_ant = df_anterior["Fecha"].max()
+        prev = df_anterior[df_anterior["Fecha"] == ultima_fecha_ant]
+
+        mapa_prev = {
+            (row["Marca"], row["Producto"], str(row["Variante"])): int(row["Precio_Oferta"])
+            for _, row in prev.iterrows()
+        }
+
+        for _, row in df_nuevo.iterrows():
+            clave = (row["Marca"], row["Producto"], str(row["Variante"]))
+            precio_hoy = int(row["Precio_Oferta"])
+            if clave in mapa_prev:
+                precio_ant = mapa_prev[clave]
+                if precio_hoy != precio_ant and precio_ant > 0:
+                    diff = precio_hoy - precio_ant
+                    pct = round((diff / precio_ant) * 100, 1)
+                    signo = "+" if diff > 0 else ""
+                    cambios.append(
+                        f"• *{row['Marca']}* — {row['Producto']} ({row['Plaza']}): "
+                        f"${precio_ant:,} → *${precio_hoy:,}* ({signo}{pct}%)"
+                    )
+
+    if cambios:
+        resumen = "\n".join(cambios[:20])
+        extra = f"\n_...y {len(cambios) - 20} cambios más._" if len(cambios) > 20 else ""
+        mensaje = (
+            f"*Price Index Hypnos — {len(cambios)} cambios de precio detectados*\n\n"
+            f"{resumen}{extra}\n\n"
+            f"Ver tablero completo: https://tomassoliss.github.io/priceindex-colchones/"
+        )
+    else:
+        mensaje = (
+            f"*Price Index Hypnos — Monitoreo completado*\n"
+            f"Sin cambios de precio respecto a la captura anterior ({len(df_nuevo)} productos revisados).\n"
+            f"Tablero: https://tomassoliss.github.io/priceindex-colchones/"
+        )
+
+    try:
+        res = requests.post(webhook_url, json={"text": mensaje}, timeout=15)
+        print(f"Alerta Slack enviada (status {res.status_code}).")
+    except Exception as e:
+        print(f"Error enviando alerta a Slack: {e}")
+
 if __name__ == "__main__":
     scrape_shopify("Hypnos", "https://www.hypnoschile.com/collections/colchones/products.json?limit=250", tipo_default="Pocket / Híbrido")
     scrape_shopify("Fabrics", "https://fabrics.cl/collections/camas-y-colchones-colchones/products.json?limit=250")
@@ -158,11 +210,11 @@ if __name__ == "__main__":
 
     if datos:
         df_nuevo = pd.DataFrame(datos)
-        if os.path.exists(ARCHIVO_CSV):
-            df_anterior = pd.read_csv(ARCHIVO_CSV)
-            df_final = pd.concat([df_anterior, df_nuevo], ignore_index=True)
-        else:
-            df_final = df_nuevo
+        df_anterior = pd.read_csv(ARCHIVO_CSV) if os.path.exists(ARCHIVO_CSV) else None
+
+        enviar_alerta_slack(df_anterior, df_nuevo)
+
+        df_final = pd.concat([df_anterior, df_nuevo], ignore_index=True) if df_anterior is not None else df_nuevo
         df_final.to_csv(ARCHIVO_CSV, index=False, encoding="utf-8-sig")
         print(f"Guardado exitoso: {len(df_nuevo)} filas agregadas a {ARCHIVO_CSV}.")
     else:
