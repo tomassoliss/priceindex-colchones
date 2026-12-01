@@ -12,34 +12,71 @@ datos = []
 def limpiar_precio(texto):
     if not texto:
         return 0
-    numeros = re.sub(r"[^\d]", "", texto)
+    numeros = re.sub(r"[^\d]", "", str(texto))
     return int(numeros) if numeros else 0
 
-# 1. FABRICS (Vía Shopify JSON - rápido y exacto)
-def scrape_fabrics():
-    try:
-        url = "https://fabrics.cl/collections/camas-y-colchones-colchones/products.json?limit=250"
-        res = requests.get(url, timeout=15).json()
-        for prod in res.get("products", []):
-            for var in prod.get("variants", []):
-                p_oferta = int(float(var["price"]))
-                p_normal = int(float(var["compare_at_price"])) if var.get("compare_at_price") else p_oferta
-                dcto = round((1 - (p_oferta / p_normal)) * 100, 1) if p_normal > 0 else 0
-                datos.append({
-                    "Fecha": FECHA_HOY,
-                    "Marca": "Fabrics",
-                    "Producto": prod["title"],
-                    "Variante": var["title"],
-                    "Precio_Oferta": p_oferta,
-                    "Precio_Normal": p_normal,
-                    "Descuento_%": dcto,
-                    "Disponible": var.get("available", True)
-                })
-        print(f"Fabrics listo: {len(datos)} registros.")
-    except Exception as e:
-        print(f"Error en Fabrics: {e}")
+def detectar_plaza(texto):
+    t = str(texto).lower()
+    if any(k in t for k in ["super king", "súper king", "200x200", "200 x 200", "sk"]):
+        return "Super King"
+    if any(k in t for k in ["king", "180x200", "180 x 200"]):
+        return "King"
+    if any(k in t for k in ["2 plazas", "2p", "dos plazas", "150x200", "150 x 200", "150x190"]):
+        return "2 Plazas"
+    if any(k in t for k in ["full", "135x190", "135x200", "135 x"]):
+        return "Full"
+    if any(k in t for k in ["1.5 plazas", "1,5 plazas", "1.5p", "1,5p", "plaza y media", "105x200", "105x190"]):
+        return "1.5 Plazas"
+    if any(k in t for k in ["1 plaza", "1p", "una plaza", "90x200", "90x190"]):
+        return "1 Plaza"
+    return "Otra"
 
-# 2. ROSEN, CANNON HOME y CIC (Vía Playwright)
+def detectar_tipo(texto, default="Otro"):
+    t = str(texto).lower()
+    if any(k in t for k in ["híbrido", "hibrido", "hybrid", "pocket", "ensacado", "independiente", "firmzone", "precision zone"]):
+        return "Pocket / Híbrido"
+    if any(k in t for k in ["bonnell", "bonell", "resorte continuo", "resortes en red"]):
+        return "Resortes Bonnell"
+    if any(k in t for k in ["espuma", "foam", "memory", "visco", "látex", "latex"]):
+        return "Espuma / Visco"
+    return default
+
+# 1. TIENDAS SHOPIFY (Hypnos y Fabrics)
+def scrape_shopify(marca, url, tipo_default="Otro"):
+    try:
+        res = requests.get(url, timeout=20).json()
+        conteo = 0
+        for prod in res.get("products", []):
+            titulo = prod.get("title", "")
+            cuerpo = prod.get("body_html", "") or ""
+            tags = " ".join(prod.get("tags", [])) if isinstance(prod.get("tags"), list) else str(prod.get("tags", ""))
+            texto_completo = f"{titulo} {tags} {cuerpo}"
+
+            for var in prod.get("variants", []):
+                variante = var.get("title", "")
+                p_oferta = int(float(var.get("price") or 0))
+                p_normal = int(float(var.get("compare_at_price"))) if var.get("compare_at_price") else p_oferta
+                dcto = round((1 - (p_oferta / p_normal)) * 100, 1) if p_normal > 0 else 0
+
+                if p_oferta > 0:
+                    datos.append({
+                        "Fecha": FECHA_HOY,
+                        "Marca": marca,
+                        "Producto": titulo,
+                        "Variante": variante,
+                        "Plaza": detectar_plaza(f"{titulo} {variante}"),
+                        "Tipo": detectar_tipo(texto_completo, default=tipo_default),
+                        "Precio_Oferta": p_oferta,
+                        "Precio_Normal": p_normal,
+                        "Descuento_%": dcto,
+                        "Disponible": var.get("available", True)
+                    })
+                    conteo += 1
+        print(f"{marca} listo: {conteo} registros.")
+    except Exception as e:
+        print(f"Error en {marca}: {e}")
+
+# 2. ROSEN, CANNON HOME y CIC (Playwright)
 def scrape_con_navegador():
     tiendas = [
         {
@@ -78,7 +115,6 @@ def scrape_con_navegador():
                 page.goto(t["url"], timeout=60000, wait_until="domcontentloaded")
                 page.wait_for_timeout(5000)
 
-                # Scroll suave para cargar productos lazy-load
                 page.evaluate("window.scrollTo(0, document.body.scrollHeight / 2)")
                 page.wait_for_timeout(2000)
 
@@ -101,6 +137,8 @@ def scrape_con_navegador():
                             "Marca": t["marca"],
                             "Producto": nombre,
                             "Variante": "Ver título",
+                            "Plaza": detectar_plaza(nombre),
+                            "Tipo": detectar_tipo(nombre),
                             "Precio_Oferta": p_oferta,
                             "Precio_Normal": p_normal,
                             "Descuento_%": dcto,
@@ -114,13 +152,18 @@ def scrape_con_navegador():
         browser.close()
 
 if __name__ == "__main__":
-    scrape_fabrics()
+    scrape_shopify("Hypnos", "https://www.hypnoschile.com/collections/colchones/products.json?limit=250", tipo_default="Pocket / Híbrido")
+    scrape_shopify("Fabrics", "https://fabrics.cl/collections/camas-y-colchones-colchones/products.json?limit=250")
     scrape_con_navegador()
 
     if datos:
-        df = pd.DataFrame(datos)
-        existe = os.path.exists(ARCHIVO_CSV)
-        df.to_csv(ARCHIVO_CSV, mode="a", index=False, header=not existe, encoding="utf-8-sig")
-        print(f"Guardado exitoso: {len(df)} filas agregadas a {ARCHIVO_CSV}.")
+        df_nuevo = pd.DataFrame(datos)
+        if os.path.exists(ARCHIVO_CSV):
+            df_anterior = pd.read_csv(ARCHIVO_CSV)
+            df_final = pd.concat([df_anterior, df_nuevo], ignore_index=True)
+        else:
+            df_final = df_nuevo
+        df_final.to_csv(ARCHIVO_CSV, index=False, encoding="utf-8-sig")
+        print(f"Guardado exitoso: {len(df_nuevo)} filas agregadas a {ARCHIVO_CSV}.")
     else:
         print("No se capturaron datos en esta ejecución.")
